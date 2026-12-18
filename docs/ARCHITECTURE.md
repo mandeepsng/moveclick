@@ -144,15 +144,39 @@ There is **no** shell/code-execution tool.
 ### 3.8 Secrets
 - Keys are encrypted with Electron `safeStorage` (macOS: key held in the login Keychain;
   Windows: DPAPI; Linux: libsecret/kwallet) and written to `userData/secrets.json`.
-  If OS encryption is unavailable the app refuses to store keys (no plaintext fallback).
-- Keys live only in the main process. The renderer gets `{ provider, hasKey, last4 }`.
+  If OS encryption is unavailable the app refuses to store keys (no plaintext fallback). On
+  Linux, Chromium's `basic_text` backend (a hardcoded password) counts as unavailable.
+  Implemented in `src/main/store/keystore.ts`.
+- Keys live only in the main process. The renderer gets `KeyStatus`: `{ provider, hasKey, hint }`
+  where `hint` is the last 4 characters (only for keys of 12+ characters), plus `unreadable`
+  when a stored key can no longer be decrypted (e.g. the keychain entry was replaced).
+- A custom endpoint must use `https://`; plain `http://` is accepted only for localhost, so a key
+  never crosses the network unencrypted.
 - Errors are passed through a redactor that strips anything looking like a key before
   they reach logs, history or the UI.
 - Requests go directly from the user's machine to the provider. There is no backend.
 
-### 3.9 Persistence
-JSON files in `app.getPath('userData')` (settings, history). No native DB module → no
-Electron ABI rebuilds. History stores action logs and small thumbnails, never keys.
+### 3.9 Persistence (`src/main/store/`)
+JSON files in `app.getPath('userData')`. No native DB module → no Electron ABI rebuilds.
+
+```
+secrets.json            encrypted keys (KeyStore)
+settings.json           provider/model choices, agent limits, history options (SettingsStore)
+history/index.json      task summaries for the history list
+history/tasks/<id>.json one task: steps, results, 320 px thumbnails (~0.7 MB for 40 steps)
+```
+
+- Writes are atomic (temp file + rename) and files are owner-only (`0600`). A file that isn't
+  valid JSON is renamed to `<name>.corrupt-<time>` and the store starts fresh; nothing is
+  silently deleted.
+- Settings load leniently (each bad value falls back to its default, so a damaged file never
+  blocks startup) and save strictly (a change from the renderer is rejected as a whole, with
+  reasons, if any part is invalid).
+- History text is passed through the redactor, with every saved key as a known secret, before
+  it is written. Task ids are validated, so an id can't point outside `history/tasks/`. Task
+  files are shape-checked when read. The oldest tasks are deleted beyond `maxTasks` (default
+  200). At startup, tasks still marked running are marked failed (the app quit mid-task).
+- History can be turned off, or kept without thumbnails, in settings.
 
 ## 4. Folder structure
 

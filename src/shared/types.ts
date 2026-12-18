@@ -60,10 +60,20 @@ export interface AgentSettings {
   hideWindowWhileRunning: boolean
 }
 
+export interface HistorySettings {
+  /** Save finished tasks (goal, steps, results) on this computer. */
+  enabled: boolean
+  /** Also save the small screenshot taken at each step. */
+  saveThumbnails: boolean
+  /** Oldest tasks are deleted beyond this count. */
+  maxTasks: number
+}
+
 export interface Settings {
   activeProvider: ProviderId
   providers: Record<ProviderId, ProviderSettings>
   agent: AgentSettings
+  history: HistorySettings
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -76,14 +86,38 @@ export const DEFAULT_SETTINGS: Settings = {
     historyWindow: 12,
     settleTimeoutMs: 2500,
     hideWindowWhileRunning: true
+  },
+  history: {
+    enabled: true,
+    saveThumbnails: true,
+    maxTasks: 200
   }
 }
+
+/** Allowed ranges for numeric settings. Values outside are rejected on save and reset on load. */
+export const SETTING_LIMITS = {
+  maxSteps: { min: 1, max: 200 },
+  maxImageWidth: { min: 640, max: 2560 },
+  maxImageHeight: { min: 400, max: 1600 },
+  historyWindow: { min: 1, max: 50 },
+  settleTimeoutMs: { min: 500, max: 10_000 },
+  maxTasks: { min: 1, max: 1000 }
+} as const
 
 export interface KeyStatus {
   provider: ProviderId
   hasKey: boolean
   /** Last 4 characters only, for recognition. */
   hint?: string
+  /** A key is stored but can't be decrypted (e.g. the OS keychain entry changed). Enter it again. */
+  unreadable?: boolean
+}
+
+/** Whether keys can be stored on this computer at all. */
+export interface KeyStoreStatus {
+  available: boolean
+  /** Why not, in words the user can act on. */
+  reason?: string
 }
 
 export interface PermissionStatus {
@@ -141,6 +175,20 @@ export interface TaskRecord {
   status: AgentStatus
   summary?: string
   steps: StepRecord[]
+  usage: Usage
+}
+
+/** A task without its steps, for the history list. */
+export interface TaskSummary {
+  id: string
+  goal: string
+  provider: ProviderId
+  model: string
+  startedAt: number
+  endedAt?: number
+  status: AgentStatus
+  summary?: string
+  stepCount: number
   usage: Usage
 }
 

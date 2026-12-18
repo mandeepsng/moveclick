@@ -73,12 +73,23 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` pending
 - [x] Real desktop tests: 10/10 passing, no leftover files
   - [x] Fix: tests used "Untitled" TextEdit docs, which autosave drafts to iCloud → now use temp .txt files (2 leftover test files moved to Trash)
 
-## Part 6 — Storage
+## Part 6 — Storage ✅
 
-- [ ] KeyStore — `safeStorage` encryption (OS keychain), no plaintext fallback
-- [ ] Settings store (JSON in userData)
-- [ ] History store (tasks, steps, small thumbnails)
-- [ ] Tests
+- [x] KeyStore — `safeStorage` encryption (OS keychain), no plaintext fallback — `src/main/store/keystore.ts`
+  - [x] Linux: Chromium's `basic_text` backend (hardcoded password) counts as unavailable
+  - [x] Encrypt → decrypt round-trip checked before a key is saved
+  - [x] Renderer-safe status only (`hasKey`, last 4 for keys ≥ 12 chars, `unreadable` if the keychain entry changed)
+  - [x] Verified with real Electron `safeStorage` on this Mac (Keychain): no plaintext on disk, reads back after reopen
+- [x] Settings store (JSON in userData) — `src/main/store/settings.ts`
+  - [x] Load is lenient (bad values → defaults), save is strict (whole change rejected with reasons)
+  - [x] Custom base URL: https anywhere, plain http only for localhost; no credentials in the URL
+  - [x] New `history` settings: enabled, save thumbnails, max tasks
+- [x] History store (tasks, steps, small thumbnails) — `src/main/store/history.ts`
+  - [x] One file per task + index (rebuilt from task files if lost/corrupt)
+  - [x] Keys redacted before writing; task ids validated (no path traversal); files on disk shape-checked
+  - [x] Oldest tasks pruned beyond `maxTasks`; tasks cut off by a quit/crash marked failed at startup
+- [x] Atomic writes (temp + rename), owner-only file permissions, corrupt files kept as `*.corrupt-<time>`
+- [x] Tests — 79 new (302 total), mutation-checked (18/18 real mutations caught)
 
 ## Part 7 — Electron main process
 
