@@ -21,7 +21,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.22.0",
-    "openai": "7.77.0"
+    "openai": "7.80.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.5",
